@@ -41,16 +41,14 @@ export function formatCOP(value: number) {
 
 export function estimateTotal(
   basePrice: number,
-  pricePerZone: number,
+  _pricePerZone: number,
   selections: ZoneSelection[],
-  defaults: Record<string, string>,
+  _defaults?: Record<string, string>,
 ) {
   let total = basePrice;
   for (const s of selections) {
-    const isColorModified = (defaults[s.zone_key] ?? "").toLowerCase() !== s.hex.toLowerCase();
     const finishExtra = FINISH_SURCHARGE[s.finish] ?? 0;
-    const zoneCost = (isColorModified ? (pricePerZone ?? 0) : 0) + finishExtra;
-    total += zoneCost;
+    total += finishExtra;
   }
   return total;
 }

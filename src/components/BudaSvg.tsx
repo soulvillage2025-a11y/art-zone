@@ -280,6 +280,7 @@ const VARIANTS: Record<string, Record<View, Shape[]>> = {
   buda_sonriente: budaSonriente,
   cabeza_zen: cabezaZen,
   buda_bendicion: budaBendicion,
+  "buda-bendicion": budaBendicion,
 };
 
 type Props = {
@@ -301,7 +302,12 @@ export function BudaSvg({
   onZoneClick,
   className,
 }: Props) {
-  if (variant === "buda_bendicion") {
+  const isBendicion =
+    variant === "buda_bendicion" ||
+    variant === "buda-bendicion" ||
+    (typeof variant === "string" && variant.includes("bendici"));
+
+  if (isBendicion) {
     return (
       <RealisticBudaBendicion
         view={view}
