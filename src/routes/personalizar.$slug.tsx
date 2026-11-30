@@ -125,6 +125,12 @@ function PersonalizarPage() {
     );
   }
 
+  return <PersonalizarEditor key={slug} data={data} />;
+}
+
+type ProductDetailData = NonNullable<Awaited<ReturnType<typeof getProductDetail>>>;
+
+function PersonalizarEditor({ data }: { data: ProductDetailData }) {
   const { product, zones, palette } = data;
 
   // Defaults map: zone_key -> default_hex
@@ -455,7 +461,7 @@ function PersonalizarPage() {
       {/* Main Customizer Workspace */}
       <div className="grid gap-8 lg:grid-cols-12">
         {/* Left Column: Interactive Canvas & 3D/View Controls (5 cols on lg) */}
-        <section className="lg:col-span-5">
+        <section className="min-w-0 lg:col-span-5">
           <div className="gallery-panel sticky top-24 overflow-hidden border-border bg-stone-wash p-6 text-center">
             {/* View Toggles & Status */}
             <div className="mb-4 flex items-center justify-between">
@@ -490,7 +496,7 @@ function PersonalizarPage() {
             </div>
 
             {/* Interactive SVG Figure */}
-            <div className="relative flex min-h-[440px] items-center justify-center py-4">
+            <div className="relative flex items-center justify-center py-4">
               <BudaSvg
                 variant={product.svg_variant}
                 view={view}
@@ -500,7 +506,7 @@ function PersonalizarPage() {
                 onZoneClick={(zone) => {
                   setActiveZoneKey(zone);
                 }}
-                className="h-[440px] md:h-[480px] w-auto max-w-full drop-shadow-xl transition-transform duration-300 hover:scale-[1.01]"
+                className="aspect-square h-auto w-full max-w-[480px] drop-shadow-xl transition-transform duration-300 hover:scale-[1.01]"
               />
             </div>
 
@@ -579,7 +585,7 @@ function PersonalizarPage() {
         </section>
 
         {/* Right Column: Zone Selection, Palette, Finish & Price (7 cols on lg) */}
-        <section className="space-y-6 lg:col-span-7">
+        <section className="min-w-0 space-y-6 lg:col-span-7">
           {/* Section 1: Zonas de la figura */}
           <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
             <div className="flex items-center justify-between border-b border-border pb-3">

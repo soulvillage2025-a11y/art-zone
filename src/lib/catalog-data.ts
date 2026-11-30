@@ -76,7 +76,7 @@ export const EXTRA_PRODUCTS: ExtraProduct[] = [
       },
       {
         zone_key: "detalles",
-        zone_name: "Urna (Bindi) y Cenefas",
+        zone_name: "Urna (Bindi), Cuenco y Cenefa",
         default_hex: "#E7E3DA", // Blanco mármol satinado
         sort_order: 5,
         original_hex: "#B08D3F", // Oro viejo de los detalles

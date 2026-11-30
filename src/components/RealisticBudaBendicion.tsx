@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import type { Finish } from "@/lib/telopinto";
 import type { View } from "./BudaSvg";
 import { frontalPaths, lateralPaths } from "./realisticBudaPaths";
@@ -42,11 +42,13 @@ export function RealisticBudaBendicion({
 }: RealisticBudaProps) {
   const interactive = Boolean(onZoneClick);
   const [hoveredZone, setHoveredZone] = useState<string | null>(null);
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const clipId = `buda-statue-clip-${view}-${uid}`;
+  const glossId = `buda-gloss-shine-${uid}`;
+  const metalId = `buda-metal-specular-${uid}`;
 
   const imageSrc =
-    view === "frontal"
-      ? "/images/buda-bendicion-blanco.jpg"
-      : "/images/buda-bendicion-lateral.jpg";
+    view === "frontal" ? "/images/buda-bendicion-blanco.jpg" : "/images/buda-bendicion-lateral.jpg";
 
   const activePaths = view === "frontal" ? frontalPaths : lateralPaths;
 
@@ -63,21 +65,18 @@ export function RealisticBudaBendicion({
     view === "frontal"
       ? {
           rizos: { x: 508, y: 90, label: "Rizos", labelPlacement: "right" },
-          detalles: { x: 508, y: 175, label: "Detalles", labelPlacement: "right" },
-          collar: { x: 508, y: 368, label: "Collar", labelPlacement: "right" },
+          detalles: { x: 521, y: 693, label: "Detalles", labelPlacement: "right" },
+          collar: { x: 511, y: 400, label: "Collar", labelPlacement: "right" },
           piel: { x: 345, y: 440, label: "Piel", labelPlacement: "left" },
           manto: { x: 665, y: 485, label: "Manto", labelPlacement: "right" },
         }
       : {
           rizos: { x: 550, y: 95, label: "Rizos", labelPlacement: "right" },
-          detalles: { x: 458, y: 198, label: "Detalles", labelPlacement: "right" },
-          collar: { x: 482, y: 360, label: "Collar", labelPlacement: "right" },
-          piel: { x: 390, y: 440, label: "Piel", labelPlacement: "left" },
+          detalles: { x: 441, y: 697, label: "Detalles", labelPlacement: "left" },
+          collar: { x: 486, y: 403, label: "Collar", labelPlacement: "left" },
+          piel: { x: 420, y: 540, label: "Piel", labelPlacement: "left" },
           manto: { x: 640, y: 480, label: "Manto", labelPlacement: "right" },
         };
-
-  const urnaCoords =
-    view === "frontal" ? { cx: 508, cy: 175 } : { cx: 458, cy: 198 };
 
   // Calibrated Layer: Pigment & Finishes (clipped strictly to authentic sculpture silhouette)
   const renderZoneColor = (zoneKey: string, pathD: string) => {
@@ -100,6 +99,7 @@ export function RealisticBudaBendicion({
         {/* Color tint: 'color' blend mode preserves marble luminance, relief shadows & engravings */}
         <path
           d={pathD}
+          fillRule="evenodd"
           fill={fillColor}
           style={{ mixBlendMode: isDark ? "multiply" : "color" }}
           opacity={isDark ? 0.88 : 0.85}
@@ -110,7 +110,8 @@ export function RealisticBudaBendicion({
         {finish === "Brillante" && (
           <path
             d={pathD}
-            fill="url(#buda-gloss-shine)"
+            fillRule="evenodd"
+            fill={`url(#${glossId})`}
             style={{ mixBlendMode: "screen" }}
             opacity={0.32}
           />
@@ -120,7 +121,8 @@ export function RealisticBudaBendicion({
         {finish === "Metálico" && (
           <path
             d={pathD}
-            fill="url(#buda-metal-specular)"
+            fillRule="evenodd"
+            fill={`url(#${metalId})`}
             style={{ mixBlendMode: "overlay" }}
             opacity={0.42}
           />
@@ -137,6 +139,7 @@ export function RealisticBudaBendicion({
       <path
         key={`interactive-${zoneKey}`}
         d={pathD}
+        fillRule="evenodd"
         fill="transparent"
         pointerEvents="all"
         className={interactive ? "cursor-pointer" : undefined}
@@ -156,19 +159,19 @@ export function RealisticBudaBendicion({
     >
       <defs>
         {/* Sculpture silhouette clip path to prevent any pixel leakage outside marble stone */}
-        <clipPath id={`buda-statue-clip-${view}`}>
-          <path d={activePaths.silhouette} />
+        <clipPath id={clipId}>
+          <path d={activePaths.silhouette} clipRule="evenodd" />
         </clipPath>
 
         {/* Radial highlight for glossy lacquer */}
-        <radialGradient id="buda-gloss-shine" cx="0.45" cy="0.35" r="0.75">
+        <radialGradient id={glossId} cx="0.45" cy="0.35" r="0.75">
           <stop offset="0%" stopColor="#ffffff" stopOpacity="0.85" />
           <stop offset="45%" stopColor="#ffffff" stopOpacity="0.1" />
           <stop offset="100%" stopColor="#000000" stopOpacity="0.25" />
         </radialGradient>
 
         {/* Specular gradient for metallic effect */}
-        <linearGradient id="buda-metal-specular" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={metalId} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#ffffff" stopOpacity="0.85" />
           <stop offset="25%" stopColor="#ffffff" stopOpacity="0.05" />
           <stop offset="60%" stopColor="#000000" stopOpacity="0.35" />
@@ -187,7 +190,7 @@ export function RealisticBudaBendicion({
       />
 
       {/* 2. Clipped Color & Finish Overlays (anatomically bounded inside statue silhouette) */}
-      <g clipPath={`url(#buda-statue-clip-${view})`}>
+      <g clipPath={`url(#${clipId})`}>
         {renderZoneColor("manto", activePaths.manto)}
         {renderZoneColor("piel", activePaths.piel)}
         {renderZoneColor("collar", activePaths.collar)}
@@ -195,39 +198,14 @@ export function RealisticBudaBendicion({
         {renderZoneColor("detalles", activePaths.detalles)}
       </g>
 
-      {/* Forehead Urna color tint */}
-      {!isDefaultMarbleColor("detalles", colors["detalles"]) && (
-        <circle
-          cx={urnaCoords.cx}
-          cy={urnaCoords.cy}
-          r={7.5}
-          fill={colors["detalles"] || "#E7E3DA"}
-          style={{ mixBlendMode: "multiply" }}
-          className="transition-all duration-300 pointer-events-none"
-        />
-      )}
-
       {/* 3. Transparent Interactive Hit Areas (clean interaction without outlines or shading) */}
-      <g clipPath={`url(#buda-statue-clip-${view})`}>
+      <g clipPath={`url(#${clipId})`}>
         {renderZoneInteraction("manto", activePaths.manto)}
         {renderZoneInteraction("piel", activePaths.piel)}
         {renderZoneInteraction("collar", activePaths.collar)}
         {renderZoneInteraction("rizos", activePaths.rizos)}
         {renderZoneInteraction("detalles", activePaths.detalles)}
       </g>
-
-      {/* Forehead Urna Interactive */}
-      <circle
-        cx={urnaCoords.cx}
-        cy={urnaCoords.cy}
-        r={14}
-        fill="transparent"
-        pointerEvents="all"
-        className={interactive ? "cursor-pointer" : undefined}
-        onClick={interactive ? () => onZoneClick?.("detalles") : undefined}
-        onMouseEnter={interactive ? () => setHoveredZone("detalles") : undefined}
-        onMouseLeave={interactive ? () => setHoveredZone(null) : undefined}
-      />
 
       {/* 4. Interactive Minimalist Hotpoints: glowing bright green when selected */}
       {interactive && (
@@ -243,11 +221,23 @@ export function RealisticBudaBendicion({
             return (
               <g
                 key={zoneKey}
-                className="cursor-pointer transition-all duration-200"
+                role="button"
+                tabIndex={0}
+                aria-label={`Seleccionar zona ${spot.label}`}
+                aria-pressed={isActive}
+                className="cursor-pointer outline-none transition-all duration-200"
                 onClick={(e) => {
                   e.stopPropagation();
                   onZoneClick?.(zoneKey);
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onZoneClick?.(zoneKey);
+                  }
+                }}
+                onFocus={() => setHoveredZone(zoneKey)}
+                onBlur={() => setHoveredZone(null)}
                 onMouseEnter={() => setHoveredZone(zoneKey)}
                 onMouseLeave={() => setHoveredZone(null)}
               >
