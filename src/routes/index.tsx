@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BudaSvg } from "@/components/BudaSvg";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/")({
@@ -38,7 +37,9 @@ function Index() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button asChild size="lg">
-              <Link to="/catalogo">Empezar a personalizar</Link>
+              <Link to="/personalizar/$slug" params={{ slug: "buda-bendicion" }}>
+                Empezar a personalizar
+              </Link>
             </Button>
             <Button asChild size="lg" variant="outline">
               <Link to="/catalogo">Ver catálogo</Link>
@@ -59,20 +60,17 @@ function Index() {
         </div>
 
         <div className="gallery-panel flex items-center justify-center bg-stone-wash p-8">
-          <BudaSvg
-            variant="buda_completo"
-            view="frontal"
-            className="h-[420px] w-auto"
-            colors={{
-              aura: "#0047AB",
-              rizos: "#12284C",
-              rostro: "#F3F1EC",
-              manto: "#C8222B",
-              pecho: "#F3F1EC",
-              base: "#B08D3F",
-            }}
-            finishes={{ aura: "Mate", manto: "Brillante", base: "Metálico" }}
-          />
+          <Link
+            to="/personalizar/$slug"
+            params={{ slug: "buda-bendicion" }}
+            aria-label="Personalizar el Buda de la Bendición"
+          >
+            <img
+              src="/images/buda-bendicion-blanco.jpg"
+              alt="Buda de la Bendición en mármol blanco"
+              className="h-[420px] w-auto max-w-full rounded-lg object-contain drop-shadow-md"
+            />
+          </Link>
         </div>
       </section>
 
@@ -82,7 +80,7 @@ function Index() {
             {
               n: "01",
               t: "Elige tu pieza",
-              d: "Budas de meditación, sonrientes o cabezas zen en mármol listos para intervenir.",
+              d: "El Buda de la Bendición en mármol blanco, listo para intervenir zona por zona.",
             },
             {
               n: "02",

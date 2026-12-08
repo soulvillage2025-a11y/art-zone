@@ -19,7 +19,7 @@ export const Route = createFileRoute("/catalogo")({
       {
         name: "description",
         content:
-          "Budas de meditación, sonrientes y cabezas zen en mármol listos para personalizar con la paleta del taller.",
+          "Buda de la Bendición en mármol blanco, listo para personalizar zona por zona con la paleta del taller.",
       },
       { property: "og:title", content: "Catálogo de piezas en mármol — TeLoPinto" },
       {

@@ -20,49 +20,25 @@ function publicClient() {
   });
 }
 
+// The store only offers the curated local catalog (Buda de la Bendición with the
+// precise zone selector). Legacy Supabase products (buda-meditacion, buda-sonriente,
+// cabeza-zen) are intentionally excluded from the storefront.
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const { EXTRA_PRODUCTS } = await import("@/lib/catalog-data");
-  let remoteProducts: Array<{
-    id: string;
-    slug: string;
-    name: string;
-    category: string;
-    description: string;
-    svg_variant: string;
-    base_price: number;
-    price_per_zone: number;
-    production_days: number;
-    image_url?: string;
-  }> = [];
-
-  try {
-    const { data, error } = await publicClient()
-      .from("products")
-      .select("id, slug, name, category, description, svg_variant, base_price, price_per_zone, production_days")
-      .eq("active", true)
-      .order("sort_order");
-    if (!error && data) {
-      remoteProducts = data;
-    }
-  } catch (err) {
-    console.warn("[listProducts] Supabase remote query failed, fallback to local:", err);
-  }
-
-  const existingSlugs = new Set(remoteProducts.map((p) => p.slug));
-  const extras = EXTRA_PRODUCTS.filter((p) => !existingSlugs.has(p.slug)).map((p) => ({
-    id: p.id,
-    slug: p.slug,
-    name: p.name,
-    category: p.category,
-    description: p.description,
-    svg_variant: p.svg_variant,
-    base_price: p.base_price,
-    price_per_zone: p.price_per_zone,
-    production_days: p.production_days,
-    image_url: p.image_url,
-  }));
-
-  return [...remoteProducts, ...extras];
+  return [...EXTRA_PRODUCTS]
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((p) => ({
+      id: p.id,
+      slug: p.slug,
+      name: p.name,
+      category: p.category,
+      description: p.description,
+      svg_variant: p.svg_variant,
+      base_price: p.base_price,
+      price_per_zone: p.price_per_zone,
+      production_days: p.production_days,
+      image_url: p.image_url,
+    }));
 });
 
 export const getProductDetail = createServerFn({ method: "GET" })
@@ -113,23 +89,8 @@ export const getProductDetail = createServerFn({ method: "GET" })
       };
     }
 
-    const [{ data: product, error: pErr }] = await Promise.all([
-      sb
-        .from("products")
-        .select("id, slug, name, category, description, svg_variant, base_price, price_per_zone, production_days")
-        .eq("slug", data.slug)
-        .eq("active", true)
-        .maybeSingle(),
-    ]);
-    if (pErr) throw new Error(pErr.message);
-    if (!product) return null;
-    const { data: zones, error: zErr } = await sb
-      .from("product_zones")
-      .select("zone_key, zone_name, default_hex, sort_order")
-      .eq("product_id", product.id)
-      .order("sort_order");
-    if (zErr) throw new Error(zErr.message);
-    return { product, zones: zones ?? [], palette };
+    // Only curated catalog products are sold; legacy remote products are not exposed.
+    return null;
   });
 
 const zoneSchema = z.object({
