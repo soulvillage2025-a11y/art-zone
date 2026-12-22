@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createMiddleware, createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { MAX_ZONES, type Model3DRecord } from "./model3d-types";
 
@@ -42,6 +42,15 @@ const saveSchema = z.object({
   zonesMap: dataUrl.optional(),
 });
 
+/** Clave de localStorage donde el admin guarda el código del taller. */
+export const TALLER_CODE_KEY = "telopinto_taller_code";
+
+// Envía el código del taller (si el admin lo escribió) en las operaciones de escritura.
+const attachTallerCode = createMiddleware({ type: "function" }).client(async ({ next }) => {
+  const code = typeof window !== "undefined" ? localStorage.getItem(TALLER_CODE_KEY) : null;
+  return next({ headers: code ? { "x-taller-code": code } : {} });
+});
+
 function slugify(text: string) {
   return text
     .normalize("NFD")
@@ -66,13 +75,16 @@ export const listPublishedModels3D = createServerFn({ method: "GET" }).handler(a
 });
 
 /** Todos los modelos, incluidos borradores (solo taller). */
-export const listModels3D = createServerFn({ method: "GET" }).handler(async () => {
-  const { adminModelStore } = await import("./model3d-backend.server");
-  const store = await adminModelStore();
-  return store.list({ drafts: true });
-});
+export const listModels3D = createServerFn({ method: "POST" })
+  .middleware([attachTallerCode])
+  .handler(async () => {
+    const { adminModelStore } = await import("./model3d-backend.server");
+    const store = await adminModelStore();
+    return store.list({ drafts: true });
+  });
 
 export const saveModel3D = createServerFn({ method: "POST" })
+  .middleware([attachTallerCode])
   .inputValidator((input: unknown) => saveSchema.parse(input))
   .handler(async ({ data }) => {
     const { adminModelStore } = await import("./model3d-backend.server");
@@ -117,6 +129,7 @@ export const saveModel3D = createServerFn({ method: "POST" })
   });
 
 export const setModel3DPublished = createServerFn({ method: "POST" })
+  .middleware([attachTallerCode])
   .inputValidator((input: unknown) =>
     z.object({ id: z.string(), published: z.boolean() }).parse(input),
   )
@@ -133,6 +146,7 @@ export const setModel3DPublished = createServerFn({ method: "POST" })
   });
 
 export const deleteModel3D = createServerFn({ method: "POST" })
+  .middleware([attachTallerCode])
   .inputValidator((input: unknown) => z.object({ id: z.string() }).parse(input))
   .handler(async ({ data }) => {
     const { adminModelStore } = await import("./model3d-backend.server");

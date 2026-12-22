@@ -27,8 +27,8 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  TALLER_CODE_KEY,
   deleteModel3D,
-  getModels3DMode,
   listModels3D,
   saveModel3D,
   setModel3DPublished,
@@ -65,29 +65,61 @@ export const Route = createFileRoute("/admin/modelos")({
 });
 
 const MAP_SIZE = 320;
+/** Debe coincidir con CODE_REQUIRED de model3d-backend.server.ts. */
+const CODE_REQUIRED_PREFIX = "CODIGO_TALLER:";
+const cleanError = (msg: string) => msg.replace(CODE_REQUIRED_PREFIX, "").trim();
 
-/**
- * En local basta el acceso directo del taller. Con Supabase (producción) hace
- * falta una sesión real: el servidor y las políticas RLS verifican el rol.
- */
+/** Mismo criterio que el panel del taller: sesión de Supabase o acceso directo. */
 function useIsAdmin() {
-  const [state, setState] = useState<"checking" | "yes" | "no" | "needs-account">("checking");
+  const [state, setState] = useState<"checking" | "yes" | "no">("checking");
   useEffect(() => {
     let alive = true;
-    Promise.all([getModels3DMode(), supabase.auth.getUser()])
-      .then(([mode, { data }]) => {
-        if (!alive) return;
-        if (data.user) setState("yes");
-        else if (mode.storage === "local" && localStorage.getItem("telopinto_role"))
-          setState("yes");
-        else setState(localStorage.getItem("telopinto_role") ? "needs-account" : "no");
-      })
+    if (localStorage.getItem("telopinto_role")) {
+      setState("yes");
+      return;
+    }
+    supabase.auth
+      .getUser()
+      .then(({ data }) => alive && setState(data.user ? "yes" : "no"))
       .catch(() => alive && setState("no"));
     return () => {
       alive = false;
     };
   }, []);
   return state;
+}
+
+/** Pide el código del taller cuando el servidor lo exige (TALLER_ACCESS_CODE). */
+function TallerCodeForm({ wrong, onSaved }: { wrong: boolean; onSaved: () => void }) {
+  const [code, setCode] = useState("");
+  return (
+    <main className="mx-auto max-w-md px-5 py-24 text-center">
+      <h1 className="text-3xl">Código del taller</h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Para subir, publicar o borrar modelos 3D escribe el código del taller. Se guarda en este
+        navegador.
+      </p>
+      {wrong && <p className="mt-3 text-sm text-destructive">El código no es correcto.</p>}
+      <form
+        className="mt-6 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!code.trim()) return;
+          localStorage.setItem(TALLER_CODE_KEY, code.trim());
+          onSaved();
+        }}
+      >
+        <Input
+          type="password"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder="Código del taller"
+          autoFocus
+        />
+        <Button type="submit">Entrar</Button>
+      </form>
+    </main>
+  );
 }
 
 function AdminModelosPage() {
@@ -109,16 +141,31 @@ function AdminModelosPage() {
   if (isAdmin === "checking") {
     return <p className="p-10 text-center text-sm text-muted-foreground">Verificando sesión…</p>;
   }
-  if (isAdmin === "no" || isAdmin === "needs-account" || models.error) {
+  if (models.error?.message.startsWith(CODE_REQUIRED_PREFIX)) {
+    return (
+      <TallerCodeForm
+        wrong={Boolean(localStorage.getItem(TALLER_CODE_KEY))}
+        onSaved={() => window.location.reload()}
+      />
+    );
+  }
+  if (models.error) {
+    return (
+      <main className="mx-auto max-w-md px-5 py-24 text-center">
+        <h1 className="text-3xl">No se pudieron cargar los modelos</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{models.error.message}</p>
+        <Button className="mt-6" onClick={() => models.refetch()}>
+          Reintentar
+        </Button>
+      </main>
+    );
+  }
+  if (isAdmin === "no") {
     return (
       <main className="mx-auto max-w-md px-5 py-24 text-center">
         <h1 className="text-3xl">Acceso del taller</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {models.error
-            ? models.error.message
-            : isAdmin === "needs-account"
-              ? "Para subir y publicar modelos 3D inicia sesión con tu correo y contraseña del taller (cuenta con rol admin u operador). El acceso directo no alcanza para esta sección."
-              : "Inicia sesión para administrar los modelos."}
+          Inicia sesión para administrar los modelos.
         </p>
         <Button asChild className="mt-6">
           <Link to="/auth">Ingresar</Link>
@@ -223,7 +270,9 @@ function AdminModelosPage() {
                           toast.success(v ? "Publicado en la tienda" : "Retirado de la tienda");
                           refresh();
                         } catch (e) {
-                          toast.error(e instanceof Error ? e.message : "No se pudo actualizar");
+                          toast.error(
+                            e instanceof Error ? cleanError(e.message) : "No se pudo actualizar",
+                          );
                         }
                       }}
                     />
@@ -381,7 +430,7 @@ function ModelEditor({
           setMapsDirty(true);
           setLabelsVersion((v) => v + 1);
         } catch (e) {
-          toast.error(e instanceof Error ? e.message : "No se pudo generar el modelo");
+          toast.error(e instanceof Error ? cleanError(e.message) : "No se pudo generar el modelo");
         } finally {
           setBusy(null);
         }
@@ -552,7 +601,7 @@ function ModelEditor({
       );
       onSaved(saved);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo guardar");
+      toast.error(e instanceof Error ? cleanError(e.message) : "No se pudo guardar");
     } finally {
       setBusy(null);
     }
