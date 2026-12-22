@@ -14,6 +14,7 @@ export type Model3DZone = {
   original_finish: Finish;
 };
 
+/** URLs públicas de los archivos del modelo (Supabase Storage o /api/modelos local). */
 export type Model3DFiles = {
   image: string;
   depth: string;
@@ -55,17 +56,18 @@ export const MAX_ZONES = 12;
 /** Valor del canal R que marca "fuera de la figura" en el mapa de capas. */
 export const BACKGROUND_LABEL = 255;
 
-export function modelFileUrl(id: string, file: string, version?: string) {
-  const base = `/api/modelos/${encodeURIComponent(id)}/${encodeURIComponent(file)}`;
-  return version ? `${base}?v=${encodeURIComponent(version)}` : base;
+/** Añade la versión a la URL de un archivo para invalidar la caché al reemplazarlo. */
+export function withVersion(url: string, version?: string) {
+  if (!url || !version) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
 }
 
 export function toModelAssets(m: Model3DRecord): Model3DAssets {
   const v = m.updated_at;
   return {
-    imageUrl: modelFileUrl(m.id, m.files.image, v),
-    depthUrl: modelFileUrl(m.id, m.files.depth, v),
-    zonesUrl: modelFileUrl(m.id, m.files.zones, v),
+    imageUrl: withVersion(m.files.image, v),
+    depthUrl: withVersion(m.files.depth, v),
+    zonesUrl: withVersion(m.files.zones, v),
     mapWidth: m.map_width,
     mapHeight: m.map_height,
     depthScale: m.depth_scale,

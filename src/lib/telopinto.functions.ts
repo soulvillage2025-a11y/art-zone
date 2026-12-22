@@ -6,8 +6,15 @@ import type { Database } from "@/integrations/supabase/types";
 import { toModelAssets, type Model3DAssets } from "@/lib/model3d-types";
 
 async function publishedModels() {
-  const { getStoredModels } = await import("@/lib/model3d-storage.server");
-  return getStoredModels().filter((m) => m.published);
+  try {
+    const { publicModelStore } = await import("@/lib/model3d-backend.server");
+    const store = await publicModelStore();
+    return await store.list({ drafts: false });
+  } catch (err) {
+    // El catálogo curado debe seguir funcionando aunque los modelos 3D fallen.
+    console.warn("[models3d] No se pudieron leer los modelos publicados:", err);
+    return [];
+  }
 }
 
 function publicClient() {

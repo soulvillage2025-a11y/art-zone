@@ -10,11 +10,26 @@ const UPLOADS_DIR = path.resolve(process.cwd(), ".uploads", "models");
 const SAFE_ID = /^[a-zA-Z0-9-]{8,64}$/;
 const SAFE_FILE = /^(image\.(jpg|png|webp)|depth\.png|zones\.png)$/;
 
+function localUrl(id: string, file: string) {
+  return `/api/modelos/${encodeURIComponent(id)}/${encodeURIComponent(file)}`;
+}
+
 export function getStoredModels(): Model3DRecord[] {
   try {
     if (fs.existsSync(STORE_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(STORE_FILE, "utf-8"));
-      if (Array.isArray(parsed)) return parsed as Model3DRecord[];
+      if (Array.isArray(parsed)) {
+        // Registros antiguos guardaban solo el nombre de archivo.
+        return (parsed as Model3DRecord[]).map((m) => {
+          const files = { ...m.files };
+          for (const k of ["image", "depth", "zones"] as const) {
+            if (files[k] && !files[k].startsWith("/") && !files[k].startsWith("http")) {
+              files[k] = localUrl(m.id, files[k]);
+            }
+          }
+          return { ...m, files };
+        });
+      }
     }
   } catch (err) {
     console.warn("[ModelsStorage] Read error:", err);
@@ -44,23 +59,13 @@ export function deleteStoredModel(id: string) {
   return next.length !== list.length;
 }
 
-const MIME_EXT: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-};
-
-/** Guarda un data URL como archivo del modelo y devuelve el nombre de archivo. */
-export function saveModelFile(id: string, baseName: "image" | "depth" | "zones", dataUrl: string) {
+/** Guarda el archivo ya decodificado y devuelve su URL local. */
+export function saveModelFile(
+  id: string,
+  baseName: "image" | "depth" | "zones",
+  file: { bytes: Uint8Array; fileName: string },
+) {
   if (!SAFE_ID.test(id)) throw new Error("Identificador de modelo inválido");
-  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
-  if (!match) throw new Error(`Archivo ${baseName} inválido`);
-  const ext = MIME_EXT[match[1]!];
-  if (!ext) throw new Error(`Archivo ${baseName} inválido`);
-  if (baseName !== "image" && ext !== "png") throw new Error(`El mapa ${baseName} debe ser PNG`);
-  const buffer = Buffer.from(match[2]!, "base64");
-  if (buffer.byteLength > 12 * 1024 * 1024) throw new Error("La imagen supera 12 MB");
-
   const dir = path.join(UPLOADS_DIR, id);
   fs.mkdirSync(dir, { recursive: true });
   if (baseName === "image") {
@@ -68,9 +73,8 @@ export function saveModelFile(id: string, baseName: "image" | "depth" | "zones",
       fs.rmSync(path.join(dir, old), { force: true });
     }
   }
-  const fileName = `${baseName}.${ext}`;
-  fs.writeFileSync(path.join(dir, fileName), buffer);
-  return fileName;
+  fs.writeFileSync(path.join(dir, file.fileName), file.bytes);
+  return localUrl(id, file.fileName);
 }
 
 export function readModelFile(id: string, file: string) {

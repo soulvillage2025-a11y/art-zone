@@ -28,6 +28,7 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import {
   deleteModel3D,
+  getModels3DMode,
   listModels3D,
   saveModel3D,
   setModel3DPublished,
@@ -35,7 +36,7 @@ import {
 import {
   BACKGROUND_LABEL,
   MAX_ZONES,
-  modelFileUrl,
+  withVersion,
   type Model3DRecord,
   type Model3DZone,
 } from "@/lib/model3d-types";
@@ -65,14 +66,26 @@ export const Route = createFileRoute("/admin/modelos")({
 
 const MAP_SIZE = 320;
 
+/**
+ * En local basta el acceso directo del taller. Con Supabase (producción) hace
+ * falta una sesión real: el servidor y las políticas RLS verifican el rol.
+ */
 function useIsAdmin() {
-  const [state, setState] = useState<"checking" | "yes" | "no">("checking");
+  const [state, setState] = useState<"checking" | "yes" | "no" | "needs-account">("checking");
   useEffect(() => {
-    if (localStorage.getItem("telopinto_role")) {
-      setState("yes");
-      return;
-    }
-    supabase.auth.getUser().then(({ data }) => setState(data.user ? "yes" : "no"));
+    let alive = true;
+    Promise.all([getModels3DMode(), supabase.auth.getUser()])
+      .then(([mode, { data }]) => {
+        if (!alive) return;
+        if (data.user) setState("yes");
+        else if (mode.storage === "local" && localStorage.getItem("telopinto_role"))
+          setState("yes");
+        else setState(localStorage.getItem("telopinto_role") ? "needs-account" : "no");
+      })
+      .catch(() => alive && setState("no"));
+    return () => {
+      alive = false;
+    };
   }, []);
   return state;
 }
@@ -80,7 +93,12 @@ function useIsAdmin() {
 function AdminModelosPage() {
   const isAdmin = useIsAdmin();
   const queryClient = useQueryClient();
-  const models = useQuery({ queryKey: ["models3d-admin"], queryFn: () => listModels3D() });
+  const models = useQuery({
+    queryKey: ["models3d-admin"],
+    queryFn: () => listModels3D(),
+    enabled: isAdmin === "yes",
+    retry: false,
+  });
   const [editing, setEditing] = useState<Model3DRecord | "new" | null>(null);
 
   const refresh = () => {
@@ -91,12 +109,16 @@ function AdminModelosPage() {
   if (isAdmin === "checking") {
     return <p className="p-10 text-center text-sm text-muted-foreground">Verificando sesión…</p>;
   }
-  if (isAdmin === "no") {
+  if (isAdmin === "no" || isAdmin === "needs-account" || models.error) {
     return (
       <main className="mx-auto max-w-md px-5 py-24 text-center">
         <h1 className="text-3xl">Acceso del taller</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Inicia sesión para administrar los modelos.
+          {models.error
+            ? models.error.message
+            : isAdmin === "needs-account"
+              ? "Para subir y publicar modelos 3D inicia sesión con tu correo y contraseña del taller (cuenta con rol admin u operador). El acceso directo no alcanza para esta sección."
+              : "Inicia sesión para administrar los modelos."}
         </p>
         <Button asChild className="mt-6">
           <Link to="/auth">Ingresar</Link>
@@ -162,7 +184,7 @@ function AdminModelosPage() {
             >
               <div className="flex h-52 items-center justify-center bg-stone-wash p-3">
                 <img
-                  src={modelFileUrl(m.id, m.files.image, m.updated_at)}
+                  src={withVersion(m.files.image, m.updated_at)}
                   alt={m.name}
                   className="h-full w-auto object-contain"
                 />
@@ -305,10 +327,10 @@ function ModelEditor({
     let alive = true;
     setBusy("Cargando modelo…");
     Promise.all([
-      loadImage(modelFileUrl(initial.id, initial.files.image, initial.updated_at)),
+      loadImage(withVersion(initial.files.image, initial.updated_at)),
       loadMaps(
-        modelFileUrl(initial.id, initial.files.depth, initial.updated_at),
-        modelFileUrl(initial.id, initial.files.zones, initial.updated_at),
+        withVersion(initial.files.depth, initial.updated_at),
+        withVersion(initial.files.zones, initial.updated_at),
         initial.map_width,
         initial.map_height,
       ),

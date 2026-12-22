@@ -3,7 +3,7 @@ import { useEffect, useState, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { BudaSvg, type View } from "@/components/BudaSvg";
 import { Model3DViewer } from "@/components/Model3DViewer";
-import { listModels3D } from "@/lib/models3d.functions";
+import { listModels3D, listPublishedModels3D } from "@/lib/models3d.functions";
 import { toModelAssets, type Model3DRecord } from "@/lib/model3d-types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -72,7 +72,9 @@ export function DashboardPage() {
   const [models3d, setModels3d] = useState<Model3DRecord[]>([]);
 
   useEffect(() => {
+    // Con cuenta del taller se ven también los borradores; si no, los publicados.
     listModels3D()
+      .catch(() => listPublishedModels3D())
       .then(setModels3d)
       .catch(() => setModels3d([]));
   }, []);

@@ -52,17 +52,32 @@ function slugify(text: string) {
     .slice(0, 50);
 }
 
+/** Modo de almacenamiento, para que el admin sepa si necesita sesión de Supabase. */
+export const getModels3DMode = createServerFn({ method: "GET" }).handler(async () => {
+  const { storageKind } = await import("./model3d-backend.server");
+  return { storage: storageKind() };
+});
+
+/** Modelos publicados (lectura pública), para la ficha de pedidos del panel. */
+export const listPublishedModels3D = createServerFn({ method: "GET" }).handler(async () => {
+  const { publicModelStore } = await import("./model3d-backend.server");
+  const store = await publicModelStore();
+  return store.list({ drafts: false });
+});
+
+/** Todos los modelos, incluidos borradores (solo taller). */
 export const listModels3D = createServerFn({ method: "GET" }).handler(async () => {
-  const { getStoredModels } = await import("./model3d-storage.server");
-  return getStoredModels();
+  const { adminModelStore } = await import("./model3d-backend.server");
+  const store = await adminModelStore();
+  return store.list({ drafts: true });
 });
 
 export const saveModel3D = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => saveSchema.parse(input))
   .handler(async ({ data }) => {
-    const { getStoredModels, upsertStoredModel, saveModelFile } =
-      await import("./model3d-storage.server");
-    const existing = data.id ? getStoredModels().find((m) => m.id === data.id) : undefined;
+    const { adminModelStore } = await import("./model3d-backend.server");
+    const store = await adminModelStore();
+    const existing = data.id ? await store.get(data.id) : null;
     if (data.id && !existing) throw new Error("El modelo ya no existe");
     if (!existing && (!data.image || !data.depth || !data.zonesMap)) {
       throw new Error("Falta la imagen o los mapas generados del modelo");
@@ -76,9 +91,9 @@ export const saveModel3D = createServerFn({ method: "POST" })
 
     const id = existing?.id ?? crypto.randomUUID();
     const files = { ...(existing?.files ?? { image: "", depth: "", zones: "" }) };
-    if (data.image) files.image = saveModelFile(id, "image", data.image);
-    if (data.depth) files.depth = saveModelFile(id, "depth", data.depth);
-    if (data.zonesMap) files.zones = saveModelFile(id, "zones", data.zonesMap);
+    if (data.image) files.image = await store.saveFile(id, "image", data.image);
+    if (data.depth) files.depth = await store.saveFile(id, "depth", data.depth);
+    if (data.zonesMap) files.zones = await store.saveFile(id, "zones", data.zonesMap);
 
     const now = new Date().toISOString();
     const record: Model3DRecord = {
@@ -98,8 +113,7 @@ export const saveModel3D = createServerFn({ method: "POST" })
       created_at: existing?.created_at ?? now,
       updated_at: now,
     };
-    upsertStoredModel(record);
-    return record;
+    return store.upsert(record);
   });
 
 export const setModel3DPublished = createServerFn({ method: "POST" })
@@ -107,10 +121,11 @@ export const setModel3DPublished = createServerFn({ method: "POST" })
     z.object({ id: z.string(), published: z.boolean() }).parse(input),
   )
   .handler(async ({ data }) => {
-    const { getStoredModels, upsertStoredModel } = await import("./model3d-storage.server");
-    const model = getStoredModels().find((m) => m.id === data.id);
+    const { adminModelStore } = await import("./model3d-backend.server");
+    const store = await adminModelStore();
+    const model = await store.get(data.id);
     if (!model) throw new Error("Modelo no encontrado");
-    return upsertStoredModel({
+    return store.upsert({
       ...model,
       published: data.published,
       updated_at: new Date().toISOString(),
@@ -120,6 +135,8 @@ export const setModel3DPublished = createServerFn({ method: "POST" })
 export const deleteModel3D = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ id: z.string() }).parse(input))
   .handler(async ({ data }) => {
-    const { deleteStoredModel } = await import("./model3d-storage.server");
-    return { ok: deleteStoredModel(data.id) };
+    const { adminModelStore } = await import("./model3d-backend.server");
+    const store = await adminModelStore();
+    await store.remove(data.id);
+    return { ok: true };
   });
