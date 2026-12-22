@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 
 import { BudaSvg, type View } from "@/components/BudaSvg";
+import { Model3DViewer } from "@/components/Model3DViewer";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -132,6 +133,14 @@ type ProductDetailData = NonNullable<Awaited<ReturnType<typeof getProductDetail>
 
 function PersonalizarEditor({ data }: { data: ProductDetailData }) {
   const { product, zones, palette } = data;
+  const model3d = data.model3d ?? null;
+  const model3dZones = useMemo(
+    () =>
+      model3d
+        ? model3d.zones.map((z) => ({ zone_key: z.zone_key, index: z.index, default_hex: z.default_hex }))
+        : [],
+    [model3d],
+  );
 
   // Defaults map: zone_key -> default_hex
   const defaults = useMemo(() => {
@@ -153,7 +162,7 @@ function PersonalizarEditor({ data }: { data: ProductDetailData }) {
     const initial: Record<string, ZoneConfig> = {};
     for (const z of zones) {
       initial[z.zone_key] = {
-        color_name: "Blanco Mármol Original",
+        color_name: model3d ? "Color original de la pieza" : "Blanco Mármol Original",
         hex: z.default_hex,
         finish: "Original",
         pantone: "11-0601 TCX",
@@ -261,7 +270,7 @@ function PersonalizarEditor({ data }: { data: ProductDetailData }) {
     setCustomization((prev) => {
       const existing = prev[activeZoneKey];
       const baseConfig: ZoneConfig = existing ?? {
-        color_name: "Blanco Mármol Original",
+        color_name: model3d ? "Color original de la pieza" : "Blanco Mármol Original",
         hex: activeZoneMeta?.default_hex ?? "#EFEDE7",
         finish: "Original",
         pantone: "11-0601 TCX",
@@ -281,7 +290,7 @@ function PersonalizarEditor({ data }: { data: ProductDetailData }) {
     setCustomization((prev) => ({
       ...prev,
       [activeZoneKey]: {
-        color_name: "Blanco Mármol Original",
+        color_name: model3d ? "Color original de la pieza" : "Blanco Mármol Original",
         hex: activeZoneMeta.default_hex,
         finish: "Original",
         pantone: "11-0601 TCX",
@@ -294,7 +303,7 @@ function PersonalizarEditor({ data }: { data: ProductDetailData }) {
     const resetState: Record<string, ZoneConfig> = {};
     for (const z of zones) {
       resetState[z.zone_key] = {
-        color_name: "Blanco Mármol Original",
+        color_name: model3d ? "Color original de la pieza" : "Blanco Mármol Original",
         hex: z.default_hex,
         finish: "Original",
         pantone: "11-0601 TCX",
@@ -321,7 +330,7 @@ function PersonalizarEditor({ data }: { data: ProductDetailData }) {
         };
       } else {
         originalState[z.zone_key] = {
-          color_name: "Blanco Mármol Original",
+          color_name: model3d ? "Color original de la pieza" : "Blanco Mármol Original",
           hex: z.default_hex,
           finish: "Original",
           pantone: "11-0601 TCX",
@@ -453,7 +462,7 @@ function PersonalizarEditor({ data }: { data: ProductDetailData }) {
             className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Restablecer a blanco
+            {model3d ? "Restablecer colores" : "Restablecer a blanco"}
           </Button>
         </div>
       </div>
@@ -465,6 +474,11 @@ function PersonalizarEditor({ data }: { data: ProductDetailData }) {
           <div className="gallery-panel sticky top-24 overflow-hidden border-border bg-stone-wash p-6 text-center">
             {/* View Toggles & Status */}
             <div className="mb-4 flex items-center justify-between">
+              {model3d ? (
+                <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-700">
+                  Modelo 3D · gíralo para verlo
+                </Badge>
+              ) : (
               <div className="flex rounded-md border border-border bg-background p-1 text-xs shadow-xs">
                 <button
                   type="button"
@@ -489,6 +503,7 @@ function PersonalizarEditor({ data }: { data: ProductDetailData }) {
                   Vista lateral
                 </button>
               </div>
+              )}
 
               <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary">
                 Zona activa: {activeZoneMeta?.zone_name}
@@ -497,6 +512,17 @@ function PersonalizarEditor({ data }: { data: ProductDetailData }) {
 
             {/* Interactive SVG Figure */}
             <div className="relative flex items-center justify-center py-4">
+              {model3d ? (
+                <Model3DViewer
+                  assets={model3d}
+                  zones={model3dZones}
+                  colors={svgColors}
+                  finishes={svgFinishes}
+                  activeZone={activeZoneKey}
+                  onZoneClick={(zone) => setActiveZoneKey(zone)}
+                  className="aspect-square w-full max-w-[480px]"
+                />
+              ) : (
               <BudaSvg
                 variant={product.svg_variant}
                 view={view}
@@ -508,6 +534,7 @@ function PersonalizarEditor({ data }: { data: ProductDetailData }) {
                 }}
                 className="aspect-square h-auto w-full max-w-[480px] drop-shadow-xl transition-transform duration-300 hover:scale-[1.01]"
               />
+              )}
             </div>
 
             {/* Quick zone tabs right below figure */}

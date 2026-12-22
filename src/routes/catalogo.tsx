@@ -81,7 +81,7 @@ function Catalogo() {
                     className="h-full w-auto max-w-full object-contain drop-shadow-md rounded-lg transition-transform duration-300 group-hover:scale-105"
                   />
                   <span className="absolute top-2 right-2 bg-background/90 backdrop-blur-xs text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full border border-border text-primary shadow-xs">
-                    Mármol blanco
+                    {p.is_3d ? "Modelo 3D" : "Mármol blanco"}
                   </span>
                 </div>
               ) : (
@@ -109,7 +109,9 @@ function Catalogo() {
               <p className="text-sm leading-relaxed text-muted-foreground">{p.description}</p>
               <div className="flex items-center justify-between pt-2 text-sm">
                 <span className="font-medium">Desde {formatCOP(p.base_price)}</span>
-                <span className="text-muted-foreground">{p.production_days} días</span>
+                <span className="text-muted-foreground">
+                  {p.zone_count} capas · {p.production_days} días
+                </span>
               </div>
               <Button asChild className="w-full">
                 <Link to="/personalizar/$slug" params={{ slug: p.slug }}>

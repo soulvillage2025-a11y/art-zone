@@ -13,7 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CatalogoRouteImport } from './routes/catalogo'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as AdminModelosRouteImport } from './routes/admin.modelos'
 import { Route as PersonalizarSlugRouteImport } from './routes/personalizar.$slug'
+import { Route as ApiModelosIdFileRouteImport } from './routes/api.modelos.$id.$file'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -35,9 +37,19 @@ const DashboardRoute = DashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminModelosRoute = AdminModelosRouteImport.update({
+  id: '/admin/modelos',
+  path: '/admin/modelos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PersonalizarSlugRoute = PersonalizarSlugRouteImport.update({
   id: '/personalizar/$slug',
   path: '/personalizar/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiModelosIdFileRoute = ApiModelosIdFileRouteImport.update({
+  id: '/api/modelos/$id/$file',
+  path: '/api/modelos/$id/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -46,14 +58,18 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/catalogo': typeof CatalogoRoute
   '/dashboard': typeof DashboardRoute
+  '/admin/modelos': typeof AdminModelosRoute
   '/personalizar/$slug': typeof PersonalizarSlugRoute
+  '/api/modelos/$id/$file': typeof ApiModelosIdFileRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/catalogo': typeof CatalogoRoute
   '/dashboard': typeof DashboardRoute
+  '/admin/modelos': typeof AdminModelosRoute
   '/personalizar/$slug': typeof PersonalizarSlugRoute
+  '/api/modelos/$id/$file': typeof ApiModelosIdFileRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -61,20 +77,38 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/catalogo': typeof CatalogoRoute
   '/dashboard': typeof DashboardRoute
+  '/admin/modelos': typeof AdminModelosRoute
   '/personalizar/$slug': typeof PersonalizarSlugRoute
+  '/api/modelos/$id/$file': typeof ApiModelosIdFileRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/catalogo' | '/dashboard' | '/personalizar/$slug'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/catalogo'
+    | '/dashboard'
+    | '/admin/modelos'
+    | '/personalizar/$slug'
+    | '/api/modelos/$id/$file'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/catalogo' | '/dashboard' | '/personalizar/$slug'
+  to:
+    | '/'
+    | '/auth'
+    | '/catalogo'
+    | '/dashboard'
+    | '/admin/modelos'
+    | '/personalizar/$slug'
+    | '/api/modelos/$id/$file'
   id:
     | '__root__'
     | '/'
     | '/auth'
     | '/catalogo'
     | '/dashboard'
+    | '/admin/modelos'
     | '/personalizar/$slug'
+    | '/api/modelos/$id/$file'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -82,7 +116,9 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   CatalogoRoute: typeof CatalogoRoute
   DashboardRoute: typeof DashboardRoute
+  AdminModelosRoute: typeof AdminModelosRoute
   PersonalizarSlugRoute: typeof PersonalizarSlugRoute
+  ApiModelosIdFileRoute: typeof ApiModelosIdFileRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -115,11 +151,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/modelos': {
+      id: '/admin/modelos'
+      path: '/admin/modelos'
+      fullPath: '/admin/modelos'
+      preLoaderRoute: typeof AdminModelosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/personalizar/$slug': {
       id: '/personalizar/$slug'
       path: '/personalizar/$slug'
       fullPath: '/personalizar/$slug'
       preLoaderRoute: typeof PersonalizarSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/modelos/$id/$file': {
+      id: '/api/modelos/$id/$file'
+      path: '/api/modelos/$id/$file'
+      fullPath: '/api/modelos/$id/$file'
+      preLoaderRoute: typeof ApiModelosIdFileRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -130,7 +180,9 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   CatalogoRoute: CatalogoRoute,
   DashboardRoute: DashboardRoute,
+  AdminModelosRoute: AdminModelosRoute,
   PersonalizarSlugRoute: PersonalizarSlugRoute,
+  ApiModelosIdFileRoute: ApiModelosIdFileRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

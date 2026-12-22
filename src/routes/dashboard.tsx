@@ -2,6 +2,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { BudaSvg, type View } from "@/components/BudaSvg";
+import { Model3DViewer } from "@/components/Model3DViewer";
+import { listModels3D } from "@/lib/models3d.functions";
+import { toModelAssets, type Model3DRecord } from "@/lib/model3d-types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -16,6 +19,7 @@ import {
   Send,
   Printer,
   MessageCircle,
+  Box,
 } from "lucide-react";
 import {
   formatCOP,
@@ -42,6 +46,7 @@ type OrderItem = {
   customer_phone: string;
   shipping_address?: string;
   delivery_method: string;
+  product_id?: string | null;
   product_name: string;
   customization: Array<{
     zone_key?: string;
@@ -64,6 +69,22 @@ export function DashboardPage() {
   const [selectedOrder, setSelectedOrder] = useState<OrderItem | null>(null);
   const [modalView, setModalView] = useState<View>("frontal");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [models3d, setModels3d] = useState<Model3DRecord[]>([]);
+
+  useEffect(() => {
+    listModels3D()
+      .then(setModels3d)
+      .catch(() => setModels3d([]));
+  }, []);
+
+  // Pedidos de Budas subidos por el taller: se muestran con su modelo 3D.
+  const selectedModel = useMemo(() => {
+    if (!selectedOrder) return null;
+    const m = models3d.find(
+      (x) => x.id === selectedOrder.product_id || x.name === selectedOrder.product_name,
+    );
+    return m ? { assets: toModelAssets(m), zones: m.zones } : null;
+  }, [selectedOrder, models3d]);
 
   const fetchOrders = async () => {
     setLoading(true);
@@ -303,6 +324,12 @@ export function DashboardPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <Button asChild size="sm" className="gap-1.5 text-xs">
+            <Link to="/admin/modelos">
+              <Box className="h-3.5 w-3.5" />
+              Modelos 3D
+            </Link>
+          </Button>
           <Button variant="outline" size="sm" onClick={fetchOrders} className="gap-1.5 text-xs">
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Actualizar pedidos
@@ -467,6 +494,7 @@ export function DashboardPage() {
                       Referencia Visual
                     </span>
 
+                    {!selectedModel && (
                     <div className="no-print flex rounded-md border border-border bg-background p-0.5 text-xs shadow-2xs">
                       <button
                         type="button"
@@ -491,10 +519,20 @@ export function DashboardPage() {
                         Lateral
                       </button>
                     </div>
+                    )}
                   </div>
 
                   {/* The Rendered Buddha SVG */}
                   <div className="my-4 flex items-center justify-center min-h-[300px] w-full">
+                    {selectedModel ? (
+                      <Model3DViewer
+                        assets={selectedModel.assets}
+                        zones={selectedModel.zones}
+                        colors={selectedColors}
+                        finishes={selectedFinishes}
+                        className="h-72 w-full"
+                      />
+                    ) : (
                     <BudaSvg
                       variant={selectedVariant}
                       view={modalView}
@@ -502,6 +540,7 @@ export function DashboardPage() {
                       finishes={selectedFinishes}
                       className="h-72 w-auto max-w-full drop-shadow-md transition-all"
                     />
+                    )}
                   </div>
 
                   <div className="w-full rounded-lg bg-background/80 p-2.5 border border-border/50 text-[11px] text-muted-foreground">

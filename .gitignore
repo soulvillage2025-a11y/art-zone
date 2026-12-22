@@ -16,6 +16,8 @@ dist-ssr
 .nitro
 *.local
 .orders-store.json
+.models-store.json
+.uploads/
 
 # Wrangler / Cloudflare
 .wrangler/

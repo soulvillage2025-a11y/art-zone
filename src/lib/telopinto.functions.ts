@@ -3,6 +3,12 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
+import { toModelAssets, type Model3DAssets } from "@/lib/model3d-types";
+
+async function publishedModels() {
+  const { getStoredModels } = await import("@/lib/model3d-storage.server");
+  return getStoredModels().filter((m) => m.published);
+}
 
 function publicClient() {
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
@@ -25,7 +31,7 @@ function publicClient() {
 // cabeza-zen) are intentionally excluded from the storefront.
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const { EXTRA_PRODUCTS } = await import("@/lib/catalog-data");
-  return [...EXTRA_PRODUCTS]
+  const curated = [...EXTRA_PRODUCTS]
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((p) => ({
       id: p.id,
@@ -37,8 +43,26 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
       base_price: p.base_price,
       price_per_zone: p.price_per_zone,
       production_days: p.production_days,
-      image_url: p.image_url,
+      image_url: p.image_url as string | undefined,
+      is_3d: false,
+      zone_count: p.zones.length,
     }));
+  // Budas subidos por el taller desde /admin/modelos (modelo 3D generado).
+  const uploaded = (await publishedModels()).map((m) => ({
+    id: m.id,
+    slug: m.slug,
+    name: m.name,
+    category: m.category,
+    description: m.description,
+    svg_variant: "modelo_3d",
+    base_price: m.base_price,
+    price_per_zone: 0,
+    production_days: m.production_days,
+    image_url: toModelAssets(m).imageUrl as string | undefined,
+    is_3d: true,
+    zone_count: m.zones.length,
+  }));
+  return [...curated, ...uploaded];
 });
 
 export const getProductDetail = createServerFn({ method: "GET" })
@@ -86,6 +110,37 @@ export const getProductDetail = createServerFn({ method: "GET" })
           original_finish: z.original_finish,
         })),
         palette,
+        model3d: null as Model3DAssets | null,
+      };
+    }
+
+    const uploaded = (await publishedModels()).find((m) => m.slug === data.slug);
+    if (uploaded) {
+      const assets = toModelAssets(uploaded);
+      return {
+        product: {
+          id: uploaded.id,
+          slug: uploaded.slug,
+          name: uploaded.name,
+          category: uploaded.category,
+          description: uploaded.description,
+          svg_variant: "modelo_3d",
+          base_price: uploaded.base_price,
+          price_per_zone: 0,
+          production_days: uploaded.production_days,
+          image_url: assets.imageUrl,
+        },
+        zones: uploaded.zones.map((z, i) => ({
+          zone_key: z.zone_key,
+          zone_name: z.zone_name,
+          default_hex: z.default_hex,
+          sort_order: i + 1,
+          original_hex: z.original_hex,
+          original_color_name: z.original_color_name,
+          original_finish: z.original_finish,
+        })),
+        palette,
+        model3d: assets as Model3DAssets | null,
       };
     }
 
@@ -142,6 +197,19 @@ export const createOrder = createServerFn({ method: "POST" })
       ? { id: extra.id, name: extra.name, base_price: extra.base_price, price_per_zone: extra.price_per_zone }
       : null;
     let zones: Array<{ zone_key: string; default_hex: string }> | null = extra ? extra.zones : null;
+
+    if (!product) {
+      const uploaded = (await publishedModels()).find((m) => m.id === data.product_id);
+      if (uploaded) {
+        product = {
+          id: uploaded.id,
+          name: uploaded.name,
+          base_price: uploaded.base_price,
+          price_per_zone: 0,
+        };
+        zones = uploaded.zones;
+      }
+    }
 
     if (!product) {
       const { data: remoteProduct, error: pErr } = await sb
